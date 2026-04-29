@@ -1,0 +1,67 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# site.yml - Playbook maestro de configuración
+# Author: Andrés Morales González (@madand1)
+#
+# Ejecuta todos los roles en el orden correcto:
+#   1. common    → paquetes base, timezone, usuarios, sysctl
+#   2. security  → hardening SSH, firewall, fail2ban
+#   3. docker    → instala y configura Docker con buenas prácticas
+#
+# Uso: ansible-playbook playbooks/site.yml
+# Uso (solo un rol): ansible-playbook playbooks/site.yml --tags docker
+# ─────────────────────────────────────────────────────────────────────────────
+
+- name: "DevOps Platform - Full Configuration"
+  hosts: local
+  gather_facts: true
+  any_errors_fatal: false
+
+  pre_tasks:
+    - name: Show inventory summary
+      ansible.builtin.debug:
+        msg: |
+          ══════════════════════════════════════════════
+           DevOps Platform - Ansible Configuration Run
+          ══════════════════════════════════════════════
+           Host       : {{ inventory_hostname }}
+           OS         : {{ ansible_distribution }} {{ ansible_distribution_version }}
+           Kernel     : {{ ansible_kernel }}
+           Python     : {{ ansible_python_version }}
+           Timestamp  : {{ ansible_date_time.iso8601 }}
+          ══════════════════════════════════════════════
+
+    - name: Verify required variables
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family is defined
+        fail_msg: "No se pueden obtener los facts del sistema."
+      tags: always
+
+  roles:
+    - role: common
+      tags: [common, always]
+
+    - role: security
+      tags: [security]
+
+    - role: docker
+      tags: [docker]
+
+  post_tasks:
+    - name: Configuration complete summary
+      ansible.builtin.debug:
+        msg: |
+          ══════════════════════════════════════════════
+           Configuracion completada exitosamente
+          ══════════════════════════════════════════════
+           Roles aplicados:
+             [OK] common   - paquetes base + sysctl
+             [OK] security - SSH hardening + firewall
+             [OK] docker   - motor de contenedores
+          
+           Siguientes pasos:
+             kubectl apply -f ../k8s/
+             make status
+          ══════════════════════════════════════════════
+      tags: always

@@ -1,0 +1,27 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+.terraform.lock.hcl
+terraform.tfvars        # puede tener datos sensibles
+
+# Ansible
+ansible/inventory/hosts.yml   # generado por Terraform
+*.retry
+/tmp/ansible-*.log
+
+# Python
+__pycache__/
+*.pyc
+.env
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets - NUNCA subir
+*secret*
+*password*
+kubeconfig
+.kube/

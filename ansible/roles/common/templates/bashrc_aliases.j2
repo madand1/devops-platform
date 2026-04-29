@@ -1,0 +1,34 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# .bashrc_devops - Aliases gestionados por Ansible
+# Cluster: {{ cluster_name | default('devops-platform') }}
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Kubernetes
+alias k='kubectl'
+alias kgp='kubectl get pods -A'
+alias kgn='kubectl get nodes -o wide'
+alias kgs='kubectl get svc -A'
+alias klogs='kubectl logs -f'
+alias kctx='kubectl config get-contexts'
+alias kns='kubectl config set-context --current --namespace'
+
+# Docker
+alias d='docker'
+alias dps='docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
+alias dclean='docker system prune -f'
+
+# Git
+alias gs='git status'
+alias gp='git push'
+alias gl='git log --oneline --graph --decorate -10'
+
+# System
+alias ll='ls -lah --color=auto'
+alias ports='ss -tulnp'
+alias myip='curl -s ifconfig.me'
+
+# Platform shortcuts
+alias tf='terraform'
+alias ap='ansible-playbook'
+
+echo "DevOps Platform environment loaded. Cluster: {{ cluster_name | default('devops-platform') }}"

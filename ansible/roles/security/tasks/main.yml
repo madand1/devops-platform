@@ -1,0 +1,85 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# security/tasks/main.yml
+# SSH hardening + UFW firewall + fail2ban
+# ─────────────────────────────────────────────────────────────────────────────
+
+- name: Install security packages
+  ansible.builtin.package:
+    name:
+      - ufw
+      - fail2ban
+      - auditd
+    state: present
+  tags: security
+
+- name: Harden SSH configuration
+  ansible.builtin.template:
+    src: sshd_config.j2
+    dest: /etc/ssh/sshd_config
+    owner: root
+    group: root
+    mode: '0600'
+    validate: /usr/sbin/sshd -t -f %s
+  notify: restart sshd
+  tags: ssh
+
+- name: Configure UFW - default deny incoming
+  community.general.ufw:
+    policy: deny
+    direction: incoming
+  tags: firewall
+
+- name: Configure UFW - allow outgoing
+  community.general.ufw:
+    policy: allow
+    direction: outgoing
+  tags: firewall
+
+- name: Configure UFW - allow required ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }}"
+  loop:
+    - { port: "22",    proto: tcp, comment: "SSH" }
+    - { port: "80",    proto: tcp, comment: "HTTP" }
+    - { port: "443",   proto: tcp, comment: "HTTPS" }
+    - { port: "8080",  proto: tcp, comment: "App HTTP" }
+    - { port: "6443",  proto: tcp, comment: "Kubernetes API" }
+    - { port: "9090",  proto: tcp, comment: "Prometheus" }
+    - { port: "3000",  proto: tcp, comment: "Grafana" }
+  tags: firewall
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+  tags: firewall
+
+- name: Configure fail2ban for SSH
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    mode: '0644'
+  notify: restart fail2ban
+  tags: fail2ban
+
+- name: Enable and start fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: started
+    enabled: true
+  tags: fail2ban
+
+- name: Disable unused services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - avahi-daemon
+    - cups
+  failed_when: false
+  tags: services

@@ -1,0 +1,88 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# common/tasks/main.yml
+# Instala paquetes base, configura timezone, sysctl y usuario devops
+# ─────────────────────────────────────────────────────────────────────────────
+
+- name: Update apt cache (Debian/Ubuntu)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+  tags: packages
+
+- name: Install base packages
+  ansible.builtin.package:
+    name:
+      - curl
+      - wget
+      - git
+      - vim
+      - htop
+      - unzip
+      - jq
+      - net-tools
+      - ca-certificates
+      - gnupg
+      - lsb-release
+      - python3-pip
+    state: present
+  tags: packages
+
+- name: Set timezone to Europe/Madrid
+  community.general.timezone:
+    name: Europe/Madrid
+  tags: system
+
+- name: Configure sysctl for Kubernetes networking
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+  loop:
+    - { key: "net.bridge.bridge-nf-call-iptables",  value: "1" }
+    - { key: "net.bridge.bridge-nf-call-ip6tables", value: "1" }
+    - { key: "net.ipv4.ip_forward",                 value: "1" }
+    - { key: "vm.swappiness",                        value: "10" }
+    - { key: "fs.inotify.max_user_watches",          value: "524288" }
+    - { key: "fs.inotify.max_user_instances",        value: "512" }
+  tags: system
+
+- name: Disable swap (Kubernetes requirement)
+  ansible.builtin.command: swapoff -a
+  changed_when: false
+  tags: system
+
+- name: Remove swap from fstab permanently
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*?\sswap\s+sw\s+.*)$'
+    replace: '# \1'
+  tags: system
+
+- name: Create devops user
+  ansible.builtin.user:
+    name: devops
+    groups: sudo,docker
+    append: true
+    shell: /bin/bash
+    create_home: true
+    comment: "DevOps Platform User"
+  tags: users
+
+- name: Set up .bashrc aliases for devops user
+  ansible.builtin.template:
+    src: bashrc_aliases.j2
+    dest: /home/devops/.bashrc_devops
+    owner: devops
+    mode: '0644'
+  tags: users
+
+- name: Source devops aliases in .bashrc
+  ansible.builtin.lineinfile:
+    path: /home/devops/.bashrc
+    line: "source ~/.bashrc_devops"
+    create: true
+    mode: '0644'
+  tags: users
